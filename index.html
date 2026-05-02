@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>QC Inspector</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh}
+.screen{display:none;min-height:100vh;padding:16px;max-width:520px;margin:0 auto}
+.screen.active{display:block}
+.logo{text-align:center;padding:40px 0 28px}
+.logo h1{font-size:30px;font-weight:800;background:linear-gradient(135deg,#38bdf8,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo p{color:#64748b;font-size:13px;margin-top:5px}
+.card{background:#1e293b;border-radius:18px;padding:24px;border:1px solid #334155;margin-bottom:16px}
+.card-title{font-size:17px;font-weight:700;color:#f1f5f9;margin-bottom:18px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;font-weight:600;color:#64748b;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.06em}
+input[type=text],input[type=password],input[type=number],select{width:100%;background:#0f172a;border:1.5px solid #334155;border-radius:10px;padding:12px 14px;color:#f1f5f9;font-size:15px;outline:none;transition:border 0.2s;-webkit-appearance:none;appearance:none}
+input:focus,select:focus{border-color:#38bdf8;background:#0c1628}
+input[type=number]::-webkit-inner-spin-button{opacity:1;height:28px}
+.btn{width:100%;padding:14px;border-radius:12px;border:none;font-size:15px;font-weight:700;cursor:pointer;transition:all 0.18s}
+.btn-primary{background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;box-shadow:0 4px 15px rgba(14,165,233,0.3)}
+.btn-primary:active{transform:scale(0.98)}
+.btn-primary:disabled{opacity:0.5;cursor:not-allowed}
+.btn-secondary{background:#334155;color:#e2e8f0}
+.btn-success{background:#059669;color:#fff}
+.btn-danger{background:#dc2626;color:#fff}
+.btn-sm{width:auto;padding:8px 16px;font-size:13px;border-radius:8px}
+.btn-onedrive{background:linear-gradient(135deg,#0078d4,#005a9e);color:#fff;display:flex;align-items:center;justify-content:center;gap:10px}
+.error-msg{background:#450a0a;border:1px solid #dc2626;color:#fca5a5;border-radius:10px;padding:10px 14px;font-size:13px;margin-top:10px;display:none}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:10px 0 18px;position:sticky;top:0;background:#0f172a;z-index:10;border-bottom:1px solid #1e293b;margin-bottom:16px}
+.topbar-title{font-size:17px;font-weight:700;color:#f1f5f9}
+.topbar-sub{font-size:12px;color:#64748b;margin-top:2px}
+.signout-btn{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:7px 13px;color:#94a3b8;font-size:12px;cursor:pointer;font-weight:600}
+.section-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#475569;margin:20px 0 10px;display:flex;align-items:center;gap:8px}
+.section-label::after{content:'';flex:1;height:1px;background:#1e293b}
+.reveal-section{display:none;animation:slideIn 0.35s ease}
+.reveal-section.visible{display:block}
+@keyframes slideIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.sticker-card{border-radius:14px;padding:18px;margin-bottom:14px;border:1.5px solid}
+.sticker-green{background:#052e16;border-color:#16a34a}
+.sticker-yellow{background:#1c1200;border-color:#ca8a04}
+.sticker-red{background:#1c0505;border-color:#dc2626}
+.sticker-header{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.dot-circle{width:26px;height:26px;border-radius:50%;border:2px solid;flex-shrink:0}
+.dot-green{background:#16a34a;border-color:#4ade80}
+.dot-yellow{background:#ca8a04;border-color:#fbbf24}
+.dot-red{background:#dc2626;border-color:#f87171}
+.sticker-title{font-size:15px;font-weight:700;color:#f1f5f9}
+.sticker-hint{font-size:11px;color:#64748b;margin-top:1px}
+.qc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.qc-cell label{font-size:11px;font-weight:600;color:#64748b;margin-bottom:5px;display:block;text-transform:uppercase}
+.qc-cell input{padding:10px 12px;font-size:14px}
+.photo-section{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.06)}
+.photo-label{font-size:11px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:8px;letter-spacing:0.06em}
+.photo-required{color:#f87171;font-size:10px;margin-left:4px}
+.upload-btn{display:flex;align-items:center;gap:8px;background:#0f172a;border:1.5px dashed #334155;border-radius:10px;padding:11px 14px;cursor:pointer;color:#94a3b8;font-size:13px;transition:all 0.2s;width:100%}
+.upload-btn:active{border-color:#38bdf8;color:#38bdf8}
+.photo-thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.thumb{position:relative;width:68px;height:68px;border-radius:10px;overflow:hidden;border:1.5px solid #334155}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb-del{position:absolute;top:3px;right:3px;background:rgba(220,38,38,0.9);border:none;border-radius:50%;width:20px;height:20px;color:#fff;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:700}
+.thumb-uploading{position:absolute;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff}
+.review-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #1e293b;font-size:14px}
+.review-row:last-child{border-bottom:none}
+.review-key{color:#64748b}
+.review-val{font-weight:600;color:#f1f5f9}
+.badge{padding:4px 11px;border-radius:20px;font-size:12px;font-weight:700}
+.badge-green{background:#052e16;color:#4ade80;border:1px solid #16a34a}
+.badge-yellow{background:#1c1200;color:#fbbf24;border:1px solid #ca8a04}
+.badge-red{background:#1c0505;color:#f87171;border:1px solid #dc2626}
+.nav{display:flex;gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:2px}
+.nav-btn{padding:8px 18px;border-radius:10px;border:1.5px solid #334155;background:transparent;color:#64748b;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all 0.2s}
+.nav-btn.active{background:#1e293b;color:#38bdf8;border-color:#38bdf8}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.stat-card{background:#1e293b;border-radius:14px;padding:16px;border:1px solid #334155}
+.stat-val{font-size:28px;font-weight:800;color:#f1f5f9;line-height:1}
+.stat-lbl{font-size:12px;color:#64748b;margin-top:4px}
+.record-card{background:#1e293b;border-radius:14px;padding:16px;border:1px solid #334155;margin-bottom:12px}
+.record-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.record-lr{font-size:16px;font-weight:700;color:#f1f5f9}
+.record-meta{font-size:12px;color:#64748b;margin-top:2px}
+.expand-btn{background:none;border:1px solid #334155;border-radius:8px;padding:5px 12px;color:#64748b;font-size:12px;cursor:pointer;white-space:nowrap}
+.expand-body{display:none;margin-top:12px;padding-top:12px;border-top:1px solid #334155}
+.expand-body.open{display:block}
+.photo-gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.photo-gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:1px solid #334155;cursor:pointer}
+.filter-row{display:flex;gap:8px;margin-bottom:14px}
+.filter-row input{flex:1;padding:9px 12px;font-size:13px}
+.export-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 24px;border-radius:12px;font-size:14px;font-weight:700;z-index:999;transition:all 0.3s;opacity:0;pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+.info-box{background:#0f172a;border-radius:10px;padding:12px 14px;border:1px solid #1e293b;font-size:13px;color:#64748b;margin-bottom:12px}
+.onedrive-banner{background:#0c2340;border:1px solid #0078d4;border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.onedrive-banner.connected{background:#0a2e1a;border-color:#16a34a}
+.onedrive-dot{width:10px;height:10px;border-radius:50%;background:#0078d4;flex-shrink:0}
+.onedrive-dot.connected{background:#4ade80}
+.onedrive-text{font-size:13px;color:#94a3b8;flex:1}
+.onedrive-text strong{color:#f1f5f9;display:block;font-size:14px}
+.upload-status{background:#0f172a;border-radius:8px;padding:8px 12px;font-size:12px;color:#64748b;margin-top:8px;border:1px solid #1e293b}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid #334155;border-top-color:#38bdf8;border-radius:50%;animation:spin 0.8s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.folder-path{font-size:11px;color:#4ade80;margin-top:4px;font-family:monospace}
+</style>
+</head>
+<body>
+
+<!-- ADMIN LOGIN MODAL -->
+<div id="adminModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center;padding:24px">
+  <div style="background:#1e293b;border-radius:18px;padding:28px;border:1px solid #334155;width:100%;max-width:360px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <div style="font-size:17px;font-weight:700;color:#f1f5f9">🔐 Admin Login</div>
+      <button onclick="closeAdminModal()" style="background:none;border:none;color:#64748b;font-size:22px;cursor:pointer;line-height:1">×</button>
+    </div>
+    <div class="field">
+      <label>Admin ID</label>
+      <input type="text" id="adminId" placeholder="Enter admin ID" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="adminPass" placeholder="Enter password" onkeydown="if(event.key==='Enter')doAdminLogin()">
+    </div>
+    <div id="adminError" class="error-msg">Invalid credentials. Please try again.</div>
+    <button class="btn btn-primary" style="margin-top:16px" onclick="doAdminLogin()">Sign In as Admin</button>
+  </div>
+</div>
+
+<!-- EMPLOYEE -->
+<div id="empScreen" class="screen active">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title">QC Inspector</div>
+      <div class="topbar-sub">Warehouse Quality Control</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <div id="odTopDot" style="width:8px;height:8px;border-radius:50%;background:#334155;cursor:pointer" onclick="connectOneDrive()" title="OneDrive status"></div>
+      <button class="signout-btn" onclick="openAdminModal()">Admin</button>
+    </div>
+  </div>
+  <div id="onedriveBanner" class="onedrive-banner" style="display:none">
+    <div class="onedrive-dot" id="odDot"></div>
+    <div class="onedrive-text">
+      <strong id="odStatus">OneDrive: Not Connected</strong>
+      <span id="odUser">Connect to enable cloud photo storage</span>
+    </div>
+    <button class="btn btn-sm btn-onedrive" id="odBtn" onclick="connectOneDrive()">Connect</button>
+  </div>
+  <div id="empContent"></div>
+</div>
+
+<!-- ADMIN -->
+<div id="adminScreen" class="screen">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title">Admin Dashboard</div>
+      <div class="topbar-sub">QC Overview</div>
+    </div>
+    <button class="signout-btn" onclick="adminLogout()">Sign Out</button>
+  </div>
+  <div class="nav">
+    <button class="nav-btn active" onclick="adminTab('overview',this)">Overview</button>
+    <button class="nav-btn" onclick="adminTab('records',this)">Records</button>
+    <button class="nav-btn" onclick="adminTab('photos',this)">Photos</button>
+  </div>
+  <div id="adminContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── CONFIG ──────────────────────────────────────────────────────────────────
+const MSAL_CONFIG = {
+  auth: {
+    clientId: '352820c5-724a-46c8-b6a0-914305d2fdf3',
+    authority: 'https://login.microsoftonline.com/consumers',
+    redirectUri: window.location.href.split('?')[0].split('#')[0],
+  },
+  cache: { cacheLocation: 'localStorage', storeAuthStateInCookie: true }
+};
+const SCOPES = ['Files.ReadWrite', 'User.Read', 'offline_access'];
+const GRAPH = 'https://graph.microsoft.com/v1.0';
+const ROOT_FOLDER = 'QC-Inspector';
+
+const USERS = {
+  admin:{pass:'admin123',role:'admin',name:'Administrator'},
+  emp1:{pass:'emp123',role:'emp',name:'Employee 1'},
+  emp2:{pass:'emp123',role:'emp',name:'Employee 2'},
+  emp3:{pass:'emp123',role:'emp',name:'Employee 3'},
+  emp4:{pass:'emp123',role:'emp',name:'Employee 4'},
+  emp5:{pass:'emp123',role:'emp',name:'Employee 5'},
+};
+
+const STORE_EMAILS = {
+  '512666': 'chiragparmar8082@gmail.com',
+  '2688':   'chiragparmar0002@gmail.com',
+};
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let msalInstance = null;
+let odToken = null;
+let odUserName = '';
+let currentUser = null;
+let submissions = JSON.parse(localStorage.getItem('qcSubs') || '[]');
+let F = {};
+
+// ─── MSAL INIT ───────────────────────────────────────────────────────────────
+async function initMsal() {
+  try {
+    msalInstance = new msal.PublicClientApplication(MSAL_CONFIG);
+    await msalInstance.initialize();
+    // Handle redirect response
+    const resp = await msalInstance.handleRedirectPromise();
+    if (resp && resp.accessToken) {
+      odToken = resp.accessToken;
+      const accounts = msalInstance.getAllAccounts();
+      if (accounts.length) odUserName = accounts[0].name || accounts[0].username;
+      updateOdBanner(true);
+    } else {
+      // Check if already signed in
+      const accounts = msalInstance.getAllAccounts();
+      if (accounts.length) {
+        try {
+          const silent = await msalInstance.acquireTokenSilent({ scopes: SCOPES, account: accounts[0] });
+          odToken = silent.accessToken;
+          odUserName = accounts[0].name || accounts[0].username;
+          updateOdBanner(true);
+        } catch(e) { updateOdBanner(false); }
+      } else { updateOdBanner(false); }
+    }
+  } catch(e) {
+    console.warn('MSAL init error:', e);
+    updateOdBanner(false);
+  }
+}
+
+async function connectOneDrive() {
+  if (!msalInstance) { showToast('Loading Microsoft auth...', '#ca8a04'); return; }
+  try {
+    const resp = await msalInstance.loginPopup({ scopes: SCOPES });
+    odToken = resp.accessToken;
+    odUserName = resp.account.name || resp.account.username;
+    updateOdBanner(true);
+    showToast('✅ OneDrive connected!');
+  } catch(e) {
+    console.warn('Login error:', e);
+    showToast('OneDrive connection failed. Try again.', '#dc2626');
+  }
+}
+
+async function getToken() {
+  if (!msalInstance) return null;
+  try {
+    const accounts = msalInstance.getAllAccounts();
+    if (!accounts.length) return null;
+    const resp = await msalInstance.acquireTokenSilent({ scopes: SCOPES, account: accounts[0] });
+    odToken = resp.accessToken;
+    return odToken;
+  } catch(e) {
+    try {
+      const resp = await msalInstance.acquireTokenPopup({ scopes: SCOPES });
+      odToken = resp.accessToken;
+      return odToken;
+    } catch(e2) { return null; }
+  }
+}
+
+function updateOdBanner(connected) {
+  // Update top dot indicator
+  const dot = document.getElementById('odTopDot');
+  if (dot) dot.style.background = connected ? '#4ade80' : '#334155';
+  // Update banner
+  const banner = document.getElementById('onedriveBanner');
+  if (!banner) return;
+  document.getElementById('odDot').className = 'onedrive-dot' + (connected ? ' connected' : '');
+  document.getElementById('odStatus').textContent = connected ? 'OneDrive: Connected ✓' : 'OneDrive: Not Connected';
+  document.getElementById('odUser').textContent = connected ? odUserName : 'Connect to enable cloud photo storage';
+  document.getElementById('odBtn').textContent = connected ? 'Switch' : 'Connect';
+  banner.className = 'onedrive-banner' + (connected ? ' connected' : '');
+  // Show banner briefly when status changes
+  banner.style.display = 'flex';
+  setTimeout(() => { if (connected) banner.style.display = 'none'; }, 4000);
+}
+
+// ─── AUTH ─────────────────────────────────────────────────────────────────────
+function openAdminModal() {
+  const m = document.getElementById('adminModal');
+  m.style.display = 'flex';
+  document.getElementById('adminId').value = '';
+  document.getElementById('adminPass').value = '';
+  document.getElementById('adminError').style.display = 'none';
+  setTimeout(() => document.getElementById('adminId').focus(), 100);
+}
+
+function closeAdminModal() {
+  document.getElementById('adminModal').style.display = 'none';
+}
+
+function doAdminLogin() {
+  const id = document.getElementById('adminId').value.trim().toLowerCase();
+  const pw = document.getElementById('adminPass').value;
+  const err = document.getElementById('adminError');
+  const u = USERS[id];
+  if (!u || u.pass !== pw || u.role !== 'admin') {
+    err.style.display = 'block'; return;
+  }
+  err.style.display = 'none';
+  currentUser = { id, ...u };
+  closeAdminModal();
+  show('empScreen', false);
+  show('adminScreen', true);
+  renderAdminOverview();
+}
+
+function adminLogout() {
+  currentUser = null;
+  show('adminScreen', false);
+  show('empScreen', true);
+  startForm();
+}
+
+// Legacy - not used but kept for safety
+function doLogin() { doAdminLogin(); }
+function logout() { adminLogout(); }
+
+// ─── GRAPH API HELPERS ───────────────────────────────────────────────────────
+async function graphCall(path, method='GET', body=null, isBlob=false) {
+  const token = await getToken();
+  if (!token) throw new Error('No OneDrive token');
+  const opts = {
+    method,
+    headers: { 'Authorization': `Bearer ${token}`, ...(body && !isBlob ? {'Content-Type':'application/json'} : {}) }
+  };
+  if (body) opts.body = isBlob ? body : JSON.stringify(body);
+  const r = await fetch(`${GRAPH}${path}`, opts);
+  if (!r.ok) {
+    const err = await r.text();
+    throw new Error(`Graph error ${r.status}: ${err}`);
+  }
+  if (r.status === 204) return null;
+  return r.json();
+}
+
+async function ensureFolder(path) {
+  // path like "QC-Inspector/LR-001/Green"
+  const parts = path.split('/');
+  let current = '';
+  for (const part of parts) {
+    const parent = current ? `/me/drive/root:/${current}` : '/me/drive/root';
+    current = current ? `${current}/${part}` : part;
+    try {
+      await graphCall(`/me/drive/root:/${current}`);
+    } catch(e) {
+      // folder doesn't exist, create it
+      await graphCall(`${parent}/children`, 'POST', {
+        name: part,
+        folder: {},
+        '@microsoft.graph.conflictBehavior': 'rename'
+      });
+    }
+  }
+}
+
+async function uploadToOneDrive(base64Data, folderPath, fileName) {
+  // Convert base64 to blob
+  const arr = base64Data.split(',');
+  const mime = arr[0].match(/:(.*?);/)[1];
+  const bstr = atob(arr[1]);
+  const u8arr = new Uint8Array(bstr.length);
+  for (let i = 0; i < bstr.length; i++) u8arr[i] = bstr.charCodeAt(i);
+  const blob = new Blob([u8arr], { type: mime });
+
+  await ensureFolder(folderPath);
+  const token = await getToken();
+  const uploadPath = `${folderPath}/${fileName}`;
+  const r = await fetch(`${GRAPH}/me/drive/root:/${uploadPath}:/content`, {
+    method: 'PUT',
+    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': mime },
+    body: blob
+  });
+  if (!r.ok) throw new Error(`Upload failed: ${r.status}`);
+  const data = await r.json();
+  // Get shareable link
+  try {
+    const link = await graphCall(`/me/drive/items/${data.id}/createLink`, 'POST', { type: 'view', scope: 'anonymous' });
+    return link.link.webUrl;
+  } catch(e) {
+    return data.webUrl || data['@microsoft.graph.downloadUrl'] || '';
+  }
+}
+
+// ─── AUTH ─────────────────────────────────────────────────────────────────────
+function doLogin() {
+  const id = document.getElementById('loginId').value.trim().toLowerCase();
+  const pw = document.getElementById('loginPass').value;
+  const u = USERS[id];
+  const err = document.getElementById('loginError');
+  if (!u || u.pass !== pw) { err.style.display = 'block'; return; }
+  err.style.display = 'none';
+  currentUser = { id, ...u };
+  show('loginScreen', false);
+  if (u.role === 'admin') { show('adminScreen', true); renderAdminOverview(); }
+  else { show('empScreen', true); document.getElementById('empName').textContent = u.name; startForm(); }
+}
+
+function logout() {
+  currentUser = null;
+  ['empScreen','adminScreen'].forEach(s => show(s, false));
+  show('loginScreen', true);
+  document.getElementById('loginId').value = '';
+  document.getElementById('loginPass').value = '';
+}
+
+function show(id, v) { document.getElementById(id).classList.toggle('active', v); }
+
+function showToast(msg, color='#059669') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.background = color;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// ─── EMPLOYEE FORM ────────────────────────────────────────────────────────────
+function startForm() {
+  F = {
+    storeCode:'', lrNumber:'', totalBoxes:'', boxesWithSticker:'', boxesWithoutSticker:'',
+    boxes: {
+      green:  { total:'', qty:'', fresh:'', refinish:'', mismatch:'', defective:'', photos:{}, photoUrls:{} },
+      yellow: { total:'', qty:'', fresh:'', refinish:'', mismatch:'', defective:'', photos:{}, photoUrls:{} },
+      red:    { total:'', qty:'', fresh:'', refinish:'', mismatch:'', defective:'', photos:{}, photoUrls:{} },
+    }
+  };
+  renderForm();
+}
+
+function renderForm() {
+  document.getElementById('empContent').innerHTML = buildForm();
+  checkReveal(); checkReveal2(); updateReview();
+}
+
+function buildForm() {
+  const odConnected = !!odToken;
+  return `
+  ${!odConnected ? `<div class="info-box" style="border-color:#ca8a04;background:#1c1200">
+    ⚠️ OneDrive not connected. Photos will be saved locally only. 
+    <button onclick="connectOneDrive()" style="background:none;border:none;color:#38bdf8;cursor:pointer;font-size:13px;text-decoration:underline">Connect now</button>
+  </div>` : `<div class="info-box" style="border-color:#16a34a;background:#052e16">
+    ✅ OneDrive connected — photos will be saved to cloud automatically.
+    <div class="folder-path">📁 QC-Inspector / [LR Number] / [Color] / [Category]</div>
+  </div>`}
+
+  <div class="card">
+    <div class="card-title">📦 Shipment Details</div>
+    <div class="field">
+      <label>Store Code</label>
+      <input type="text" id="f_store" placeholder="e.g. 512666" value="${F.storeCode}" oninput="F.storeCode=this.value;checkReveal()">
+    </div>
+    <div class="field">
+      <label>LR Number</label>
+      <input type="text" id="f_lr" placeholder="e.g. LR-20240501" value="${F.lrNumber}" oninput="F.lrNumber=this.value;checkReveal()">
+    </div>
+    <div class="field">
+      <label>Total Boxes Received</label>
+      <input type="number" id="f_total" placeholder="Enter total count" min="0" value="${F.totalBoxes}" oninput="F.totalBoxes=this.value;checkReveal()">
+    </div>
+  </div>
+
+  <div class="reveal-section card" id="sec_split">
+    <div class="card-title">🏷️ Box Distribution</div>
+    <div class="info-box">Enter how many boxes have stickers and how many don't.</div>
+    <div class="field">
+      <label>Boxes WITH Sticker</label>
+      <input type="number" id="f_with" placeholder="0" min="0" value="${F.boxesWithSticker}" oninput="F.boxesWithSticker=this.value;checkReveal2()">
+    </div>
+    <div class="field">
+      <label>Boxes WITHOUT Sticker</label>
+      <input type="number" id="f_without" placeholder="0" min="0" value="${F.boxesWithoutSticker}" oninput="F.boxesWithoutSticker=this.value;checkReveal2()">
+    </div>
+    <div id="splitCheck" style="font-size:12px;margin-top:4px"></div>
+  </div>
+
+  <div class="reveal-section" id="sec_green">
+    ${buildColorSection('green','Green Sticker','Expected: Fresh items','sticker-green','dot-green',['refinish','mismatch','defective'])}
+  </div>
+  <div class="reveal-section" id="sec_yellow">
+    ${buildColorSection('yellow','Yellow Sticker','Expected: Refinish / Mismatch','sticker-yellow','dot-yellow',['fresh','defective'])}
+  </div>
+  <div class="reveal-section" id="sec_red">
+    ${buildColorSection('red','Red Sticker','Expected: Defective items','sticker-red','dot-red',['fresh','refinish','mismatch'])}
+  </div>
+
+  <div class="reveal-section" id="sec_submit">
+    <div class="card" id="reviewCard"></div>
+    <button class="btn btn-primary" id="submitBtn" style="margin-bottom:32px" onclick="submitForm()">✅ Submit QC Report</button>
+  </div>`;
+}
+
+function buildColorSection(color, title, hint, stickerCls, dotCls, photoFields) {
+  const qcFields = [{k:'fresh',l:'Fresh 🟢'},{k:'refinish',l:'Refinish 🔵'},{k:'mismatch',l:'Mismatch 🟡'},{k:'defective',l:'Defective 🔴'}];
+  const photoHtml = photoFields.map(field => `
+    <div style="margin-bottom:14px">
+      <div class="photo-label">${field.charAt(0).toUpperCase()+field.slice(1)} Photos <span class="photo-required">● Required</span></div>
+      <label class="upload-btn" for="ph_${color}_${field}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        Take / Upload Photo (Camera)
+      </label>
+      <input type="file" id="ph_${color}_${field}" accept="image/*" capture="environment" multiple style="display:none" onchange="handlePhoto(this,'${color}','${field}')">
+      <div id="thumbs_${color}_${field}" class="photo-thumbs"></div>
+      <div id="status_${color}_${field}" class="upload-status" style="display:none"></div>
+    </div>
+  `).join('');
+
+  return `<div class="card sticker-card ${stickerCls}">
+    <div class="sticker-header">
+      <div class="dot-circle ${dotCls}"></div>
+      <div><div class="sticker-title">${title}</div><div class="sticker-hint">${hint}</div></div>
+    </div>
+    <div class="field">
+      <label>Number of ${title} Boxes</label>
+      <input type="number" id="${color}_total" placeholder="0" min="0" value="${F.boxes[color].total}" oninput="F.boxes.${color}.total=this.value;updateReview()">
+    </div>
+    <div class="field">
+      <label>Total Quantity in ${title} Boxes</label>
+      <input type="number" id="${color}_qty" placeholder="0" min="0" value="${F.boxes[color].qty}" oninput="F.boxes.${color}.qty=this.value;updateReview()">
+    </div>
+    <div class="section-label">QC Classification (Quantity)</div>
+    <div class="qc-grid">
+      ${qcFields.map(f=>`<div class="qc-cell">
+        <label>${f.l}</label>
+        <input type="number" id="${color}_${f.k}" placeholder="0" min="0" value="${F.boxes[color][f.k]}" oninput="F.boxes.${color}.${f.k}=this.value;updateReview()">
+      </div>`).join('')}
+    </div>
+    <div class="photo-section">
+      <div class="photo-label" style="margin-bottom:12px">📷 Required Photos</div>
+      ${photoHtml}
+    </div>
+  </div>`;
+}
+
+function checkReveal() {
+  const ok = F.storeCode && F.lrNumber && F.totalBoxes;
+  revealSec('sec_split', ok);
+  if (ok) setTimeout(() => scrollTo('sec_split'), 100);
+}
+
+function checkReveal2() {
+  const w = parseInt(F.boxesWithSticker)||0;
+  const n = parseInt(F.boxesWithoutSticker)||0;
+  const total = parseInt(F.totalBoxes)||0;
+  const el = document.getElementById('splitCheck');
+  if (el && (w||n)) {
+    const sum = w+n;
+    el.innerHTML = sum===total
+      ? `<span style="color:#4ade80">✓ ${sum} boxes accounted for</span>`
+      : `<span style="color:#fbbf24">⚠ ${sum} of ${total} accounted for</span>`;
+  }
+  const ok = w>0||n>0;
+  revealSec('sec_green', ok); revealSec('sec_yellow', ok);
+  revealSec('sec_red', ok);   revealSec('sec_submit', ok);
+  if (ok) updateReview();
+}
+
+function revealSec(id, show) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (show && !el.classList.contains('visible')) { el.classList.add('visible'); }
+  else if (!show) el.classList.remove('visible');
+}
+
+function scrollTo(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+// ─── PHOTO HANDLING ───────────────────────────────────────────────────────────
+async function handlePhoto(input, color, field) {
+  const files = Array.from(input.files);
+  for (const file of files) {
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const base64 = e.target.result;
+      if (!F.boxes[color].photos[field]) F.boxes[color].photos[field] = [];
+      const idx = F.boxes[color].photos[field].length;
+      F.boxes[color].photos[field].push(base64);
+
+      // Show thumb immediately
+      const container = document.getElementById(`thumbs_${color}_${field}`);
+      if (container) {
+        const div = document.createElement('div');
+        div.className = 'thumb';
+        div.id = `thumb_${color}_${field}_${idx}`;
+        div.innerHTML = `<img src="${base64}"><div class="thumb-uploading" id="uploading_${color}_${field}_${idx}"><span class="spinner"></span></div><button class="thumb-del" style="display:none" id="del_${color}_${field}_${idx}" onclick="removePhoto('${color}','${field}',${idx})">×</button>`;
+        container.appendChild(div);
+      }
+
+      // Upload to OneDrive if connected
+      if (odToken) {
+        const statusEl = document.getElementById(`status_${color}_${field}`);
+        if (statusEl) { statusEl.style.display='block'; statusEl.innerHTML=`<span class="spinner"></span> Uploading to OneDrive...`; }
+        try {
+          const ts = Date.now();
+          const ext = file.name.split('.').pop() || 'jpg';
+          const fileName = `${color}_${field}_${ts}.${ext}`;
+          const folderPath = `${ROOT_FOLDER}/${F.lrNumber}/${color.charAt(0).toUpperCase()+color.slice(1)}-Sticker/${field.charAt(0).toUpperCase()+field.slice(1)}`;
+          const url = await uploadToOneDrive(base64, folderPath, fileName);
+          if (!F.boxes[color].photoUrls[field]) F.boxes[color].photoUrls[field] = [];
+          F.boxes[color].photoUrls[field].push(url);
+          if (statusEl) statusEl.innerHTML = `✅ Saved to OneDrive: <span style="color:#4ade80">📁 QC-Inspector/${F.lrNumber}/${color}/${field}</span>`;
+        } catch(err) {
+          console.error('Upload error:', err);
+          if (statusEl) statusEl.innerHTML = `⚠️ OneDrive upload failed — saved locally`;
+        }
+      }
+
+      // Hide spinner, show delete btn
+      const spinner = document.getElementById(`uploading_${color}_${field}_${idx}`);
+      const delBtn = document.getElementById(`del_${color}_${field}_${idx}`);
+      if (spinner) spinner.remove();
+      if (delBtn) delBtn.style.display = 'flex';
+    };
+    reader.readAsDataURL(file);
+  }
+  input.value = '';
+}
+
+function removePhoto(color, field, idx) {
+  F.boxes[color].photos[field].splice(idx, 1);
+  if (F.boxes[color].photoUrls[field]) F.boxes[color].photoUrls[field].splice(idx, 1);
+  const el = document.getElementById(`thumb_${color}_${field}_${idx}`);
+  if (el) el.remove();
+}
+
+function updateReview() {
+  const el = document.getElementById('reviewCard');
+  if (!el) return;
+  const colors = [{k:'green',l:'Green',cls:'badge-green'},{k:'yellow',l:'Yellow',cls:'badge-yellow'},{k:'red',l:'Red',cls:'badge-red'}];
+  let rows = '';
+  colors.forEach(c => {
+    const b = F.boxes[c.k];
+    const boxes = parseInt(b.total)||0;
+    const qty = parseInt(b.qty)||0;
+    if (!boxes && !qty) return;
+    const photoCount = Object.values(b.photos).reduce((a,v)=>a+(v?v.length:0),0);
+    rows += `<div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #1e293b">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <span class="badge ${c.cls}">${c.l}</span>
+        <span style="font-size:13px;color:#64748b">${boxes} boxes · ${qty} qty · ${photoCount} photo(s)</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px">
+        ${['fresh','refinish','mismatch','defective'].map(f=>`<div style="font-size:13px;color:#94a3b8">${f.charAt(0).toUpperCase()+f.slice(1)}: <strong style="color:#f1f5f9">${parseInt(b[f])||0}</strong></div>`).join('')}
+      </div>
+    </div>`;
+  });
+  el.innerHTML = `<div class="card-title" style="margin-bottom:14px">📋 Review Before Submit</div>
+    <div class="review-row"><span class="review-key">Store Code</span><span class="review-val">${F.storeCode||'—'}</span></div>
+    <div class="review-row"><span class="review-key">LR Number</span><span class="review-val">${F.lrNumber||'—'}</span></div>
+    <div class="review-row"><span class="review-key">Total Boxes</span><span class="review-val">${F.totalBoxes||'—'}</span></div>
+    <div class="review-row"><span class="review-key">With Sticker</span><span class="review-val">${F.boxesWithSticker||'0'}</span></div>
+    <div class="review-row" style="margin-bottom:12px"><span class="review-key">Without Sticker</span><span class="review-val">${F.boxesWithoutSticker||'0'}</span></div>
+    ${rows||'<div style="color:#64748b;font-size:13px">Enter box details above</div>'}`;
+}
+
+async function submitForm() {
+  if (!F.storeCode||!F.lrNumber||!F.totalBoxes) { showToast('Fill in all shipment details','#dc2626'); return; }
+  const btn = document.getElementById('submitBtn');
+  if (btn) { btn.disabled=true; btn.innerHTML='<span class="spinner"></span> Submitting...'; }
+
+  const ts = new Date().toISOString();
+  const id = 'QC-'+Date.now();
+  const record = {
+    id, ts, empId:currentUser.id, empName:currentUser.name,
+    storeCode:F.storeCode, lrNumber:F.lrNumber,
+    totalBoxes:F.totalBoxes, boxesWithSticker:F.boxesWithSticker, boxesWithoutSticker:F.boxesWithoutSticker,
+    boxes:{}, photoUrls:{}, oneDrivePath: odToken ? `QC-Inspector/${F.lrNumber}/` : null
+  };
+
+  ['green','yellow','red'].forEach(c => {
+    record.boxes[c] = {
+      total:F.boxes[c].total||0, qty:F.boxes[c].qty||0,
+      fresh:F.boxes[c].fresh||0, refinish:F.boxes[c].refinish||0,
+      mismatch:F.boxes[c].mismatch||0, defective:F.boxes[c].defective||0
+    };
+    record.photoUrls[c] = F.boxes[c].photoUrls || {};
+  });
+
+  submissions.push(record);
+  localStorage.setItem('qcSubs', JSON.stringify(submissions));
+
+  // Save summary JSON to OneDrive
+  if (odToken) {
+    try {
+      const summaryJson = JSON.stringify(record, null, 2);
+      const blob = new Blob([summaryJson], { type:'application/json' });
+      const token = await getToken();
+      const folderPath = `${ROOT_FOLDER}/${F.lrNumber}`;
+      await ensureFolder(folderPath);
+      await fetch(`${GRAPH}/me/drive/root:/${folderPath}/QC_Summary_${id}.json:/content`, {
+        method:'PUT',
+        headers:{'Authorization':`Bearer ${token}`,'Content-Type':'application/json'},
+        body: blob
+      });
+    } catch(e) { console.warn('Summary save error:', e); }
+  }
+
+  showToast('✅ QC Report submitted!');
+  setTimeout(() => { startForm(); window.scrollTo({top:0,behavior:'smooth'}); }, 1500);
+}
+
+// ─── ADMIN ────────────────────────────────────────────────────────────────────
+function adminTab(tab, btn) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (tab==='overview') renderAdminOverview();
+  else if (tab==='records') renderAdminRecords();
+  else renderAdminPhotos();
+}
+
+function renderAdminOverview() {
+  const c = document.getElementById('adminContent');
+  const total = submissions.length;
+  const totalBoxes = submissions.reduce((a,s)=>a+(parseInt(s.totalBoxes)||0),0);
+  let fresh=0,refinish=0,mismatch=0,defective=0,totalQty=0;
+  submissions.forEach(s => {
+    ['green','yellow','red'].forEach(col => {
+      fresh += parseInt(s.boxes[col].fresh)||0;
+      refinish += parseInt(s.boxes[col].refinish)||0;
+      mismatch += parseInt(s.boxes[col].mismatch)||0;
+      defective += parseInt(s.boxes[col].defective)||0;
+      totalQty += parseInt(s.boxes[col].qty)||0;
+    });
+  });
+  const lrSet = new Set(submissions.map(s=>s.lrNumber));
+  const recent = [...submissions].reverse().slice(0,5);
+
+  c.innerHTML = `
+  ${odToken ? `<div class="info-box" style="border-color:#16a34a;background:#052e16">
+    ✅ OneDrive Connected · ${odUserName}<br>
+    <span class="folder-path">📁 All photos stored in: QC-Inspector/</span>
+  </div>` : `<div class="info-box" style="border-color:#ca8a04;background:#1c1200">
+    ⚠️ OneDrive not connected — photos stored locally only.
+    <button onclick="connectOneDrive()" style="background:none;border:none;color:#38bdf8;cursor:pointer;font-size:13px;text-decoration:underline">Connect</button>
+  </div>`}
+  <div class="stat-grid">
+    <div class="stat-card"><div class="stat-val">${total}</div><div class="stat-lbl">Submissions</div></div>
+    <div class="stat-card"><div class="stat-val">${lrSet.size}</div><div class="stat-lbl">LR Numbers</div></div>
+    <div class="stat-card"><div class="stat-val">${totalBoxes}</div><div class="stat-lbl">Total Boxes</div></div>
+    <div class="stat-card"><div class="stat-val">${totalQty}</div><div class="stat-lbl">Total Qty</div></div>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">QC Classification Summary</div>
+    <div class="review-row"><span style="color:#4ade80;font-weight:600">🟢 Fresh</span><span class="review-val">${fresh}</span></div>
+    <div class="review-row"><span style="color:#60a5fa;font-weight:600">🔵 Refinish</span><span class="review-val">${refinish}</span></div>
+    <div class="review-row"><span style="color:#fbbf24;font-weight:600">🟡 Mismatch</span><span class="review-val">${mismatch}</span></div>
+    <div class="review-row"><span style="color:#f87171;font-weight:600">🔴 Defective</span><span class="review-val">${defective}</span></div>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-title">Recent Submissions</div>
+    ${recent.length ? recent.map(s=>`
+      <div class="review-row">
+        <div><div style="font-size:14px;font-weight:600">${s.lrNumber}</div>
+        <div style="font-size:12px;color:#64748b">${s.storeCode} · ${s.empName}</div></div>
+        <div style="font-size:12px;color:#64748b">${new Date(s.ts).toLocaleDateString()}</div>
+      </div>`).join('') : '<div style="color:#64748b;font-size:14px">No submissions yet.</div>'}
+  </div>
+  <div class="export-row">
+    <button class="btn btn-success btn-sm" onclick="exportExcel()">📊 Excel</button>
+    <button class="btn btn-danger btn-sm" onclick="exportPDF()">📄 PDF</button>
+    ${odToken?`<button class="btn btn-sm btn-onedrive" onclick="openOneDrive()">📁 Open OneDrive</button>`:''}
+  </div>`;
+}
+
+function openOneDrive() {
+  window.open('https://onedrive.live.com/', '_blank');
+}
+
+function renderAdminRecords() {
+  const c = document.getElementById('adminContent');
+  c.innerHTML = `<div class="filter-row">
+    <input type="text" id="sLR" placeholder="Search LR Number..." oninput="filterRecords()">
+    <input type="text" id="sST" placeholder="Search Store..." oninput="filterRecords()">
+  </div><div id="recordsList"></div>`;
+  filterRecords();
+}
+
+function filterRecords() {
+  const lr = (document.getElementById('sLR')?.value||'').toLowerCase();
+  const st = (document.getElementById('sST')?.value||'').toLowerCase();
+  const filtered = submissions.filter(s => s.lrNumber.toLowerCase().includes(lr) && s.storeCode.toLowerCase().includes(st)).reverse();
+  const el = document.getElementById('recordsList');
+  if (!el) return;
+  if (!filtered.length) { el.innerHTML='<div style="color:#64748b;font-size:14px">No records found.</div>'; return; }
+  const cols = [{k:'green',l:'Green',cls:'badge-green'},{k:'yellow',l:'Yellow',cls:'badge-yellow'},{k:'red',l:'Red',cls:'badge-red'}];
+  el.innerHTML = filtered.map(s => {
+    const detail = cols.map(c => {
+      const b = s.boxes[c.k];
+      if (!parseInt(b.total) && !parseInt(b.qty)) return '';
+      const urls = s.photoUrls?.[c.k] || {};
+      const photoLinks = Object.entries(urls).map(([field,links])=>{
+        if(!links?.length) return '';
+        return links.map((url,i)=>url?`<a href="${url}" target="_blank" style="color:#38bdf8;font-size:11px">📷 ${field} photo ${i+1}</a>`:'').join(' ');
+      }).join(' ');
+      return `<div style="margin-bottom:10px">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+          <span class="badge ${c.cls}">${c.l}</span>
+          <span style="font-size:12px;color:#64748b">${b.total} boxes · ${b.qty} qty</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 14px;margin-bottom:6px">
+          ${['fresh','refinish','mismatch','defective'].map(f=>`<div style="font-size:12px;color:#64748b">${f}: <strong style="color:#f1f5f9">${b[f]||0}</strong></div>`).join('')}
+        </div>
+        ${photoLinks?`<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px">${photoLinks}</div>`:''}
+      </div>`;
+    }).join('');
+    return `<div class="record-card">
+      <div class="record-head">
+        <div><div class="record-lr">LR: ${s.lrNumber}</div>
+        <div class="record-meta">${s.storeCode} · ${s.empName} · ${new Date(s.ts).toLocaleString()}</div>
+        ${s.oneDrivePath?`<div class="folder-path">📁 ${s.oneDrivePath}</div>`:''}
+        </div>
+        <button class="expand-btn" onclick="toggleExp(this)">Details</button>
+      </div>
+      <div style="font-size:12px;color:#64748b">Total: ${s.totalBoxes} (sticker: ${s.boxesWithSticker||0}, no sticker: ${s.boxesWithoutSticker||0})</div>
+      <div class="expand-body">${detail||'<div style="color:#64748b;font-size:13px">No box data</div>'}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleExp(btn) {
+  const b = btn.closest('.record-card').querySelector('.expand-body');
+  b.classList.toggle('open');
+  btn.textContent = b.classList.contains('open') ? 'Hide' : 'Details';
+}
+
+function renderAdminPhotos() {
+  const c = document.getElementById('adminContent');
+  const hasPhotos = submissions.some(s => Object.values(s.photoUrls||{}).some(col=>Object.values(col).some(links=>links?.length)));
+  if (!hasPhotos) {
+    c.innerHTML = `<div class="card">
+      <p style="color:#64748b;font-size:14px">No photos available yet.</p>
+      ${odToken?`<p style="color:#64748b;font-size:13px;margin-top:8px">Photos are stored in your OneDrive under <span class="folder-path">QC-Inspector/</span></p>`:''}
+    </div>`;
+    return;
+  }
+  const cols = [{k:'green',l:'Green Sticker',cls:'badge-green'},{k:'yellow',l:'Yellow Sticker',cls:'badge-yellow'},{k:'red',l:'Red Sticker',cls:'badge-red'}];
+  c.innerHTML = submissions.slice().reverse().map(s => {
+    const colorSec = cols.map(col => {
+      const urls = s.photoUrls?.[col.k] || {};
+      const fieldSec = Object.entries(urls).map(([field,links])=>{
+        if(!links?.length) return '';
+        return `<div style="margin-bottom:10px">
+          <div style="font-size:11px;color:#64748b;text-transform:capitalize;font-weight:600;margin-bottom:6px">${field}</div>
+          <div class="photo-gallery">${links.map(url=>url?`<img src="${url}" onclick="window.open('${url}','_blank')" onerror="this.style.display='none'">`:'').join('')}</div>
+        </div>`;
+      }).join('');
+      if (!fieldSec) return '';
+      return `<div style="margin-bottom:14px"><span class="badge ${col.cls}" style="display:inline-block;margin-bottom:8px">${col.l}</span>${fieldSec}</div>`;
+    }).join('');
+    if (!colorSec) return '';
+    return `<div class="record-card">
+      <div class="record-head">
+        <div><div class="record-lr">LR: ${s.lrNumber}</div>
+        <div class="record-meta">${s.storeCode} · ${new Date(s.ts).toLocaleDateString()}</div></div>
+        <button class="expand-btn" onclick="toggleExp(this)">Photos</button>
+      </div>
+      <div class="expand-body">${colorSec}</div>
+    </div>`;
+  }).join('') || '<div class="card"><p style="color:#64748b">No photos yet.</p></div>';
+}
+
+// ─── EXPORTS ──────────────────────────────────────────────────────────────────
+function exportExcel() {
+  const rows = [];
+  submissions.forEach(s => {
+    ['green','yellow','red'].forEach(c => {
+      rows.push({
+        'ID':s.id,'Date':new Date(s.ts).toLocaleString(),'Employee':s.empName,
+        'Store Code':s.storeCode,'LR Number':s.lrNumber,
+        'Total Boxes':s.totalBoxes,'With Sticker':s.boxesWithSticker||0,'Without Sticker':s.boxesWithoutSticker||0,
+        'Sticker Color':c.charAt(0).toUpperCase()+c.slice(1),
+        'Color Boxes':s.boxes[c].total||0,'Total Qty':s.boxes[c].qty||0,
+        'Fresh':s.boxes[c].fresh||0,'Refinish':s.boxes[c].refinish||0,
+        'Mismatch':s.boxes[c].mismatch||0,'Defective':s.boxes[c].defective||0,
+        'OneDrive Path':s.oneDrivePath||'Local only',
+      });
+    });
+  });
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'QC Data');
+  XLSX.writeFile(wb, 'QC_Report.xlsx');
+  showToast('Excel exported!');
+}
+
+function exportPDF() {
+  const {jsPDF} = window.jspdf;
+  const doc = new jsPDF();
+  doc.setFontSize(18); doc.setFont(undefined,'bold');
+  doc.text('QC Inspection Report', 14, 20);
+  doc.setFontSize(10); doc.setFont(undefined,'normal');
+  doc.text(`Generated: ${new Date().toLocaleString()}  |  Records: ${submissions.length}`, 14, 30);
+  let y = 42;
+  submissions.slice().reverse().forEach((s,i) => {
+    if (y>260) { doc.addPage(); y=20; }
+    doc.setFontSize(12); doc.setFont(undefined,'bold');
+    doc.text(`${i+1}. LR: ${s.lrNumber} | Store: ${s.storeCode}`, 14, y); y+=7;
+    doc.setFont(undefined,'normal'); doc.setFontSize(10);
+    doc.text(`Employee: ${s.empName} | ${new Date(s.ts).toLocaleDateString()} | Boxes: ${s.totalBoxes}`, 14, y); y+=6;
+    ['green','yellow','red'].forEach(c => {
+      const b = s.boxes[c];
+      if (!parseInt(b.total) && !parseInt(b.qty)) return;
+      doc.text(`  ${c.toUpperCase()}: ${b.total} boxes, ${b.qty} qty — Fresh:${b.fresh||0} Refinish:${b.refinish||0} Mismatch:${b.mismatch||0} Defective:${b.defective||0}`, 14, y); y+=5;
+    });
+    if (s.oneDrivePath) { doc.text(`  OneDrive: ${s.oneDrivePath}`, 14, y); y+=5; }
+    y+=4;
+  });
+  doc.save('QC_Report.pdf');
+  showToast('PDF exported!');
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+// Employee goes directly to form — no login needed
+currentUser = { id:'employee', role:'emp', name:'Employee' };
+startForm();
+initMsal();
+</script>
+</body>
+</html>
